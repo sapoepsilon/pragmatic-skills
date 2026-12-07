@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+// Generates plugins/pragmatic/skills/ from the canonical plugins/<plugin>/skills/<skill>/ dirs.
+// The bundle is build output: never edit it by hand.
+//   npm run sync           rewrite the bundle
+//   npm run sync -- --check  report drift (changed, missing, stale) and exit 1; writes nothing
 import {
   cpSync,
   existsSync,
@@ -15,6 +19,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const pluginsDir = join(root, "plugins");
 const bundleDir = join(pluginsDir, "pragmatic");
 const bundleSkillsDir = join(bundleDir, "skills");
+
+const checkOnly = process.argv.includes("--check");
 
 if (!existsSync(bundleDir)) {
   console.error("No pragmatic bundle directory found.");
@@ -46,9 +52,10 @@ function directoriesMatch(a, b) {
   return true;
 }
 
-mkdirSync(bundleSkillsDir, { recursive: true });
+if (!checkOnly) mkdirSync(bundleSkillsDir, { recursive: true });
 let updated = 0;
-const present = new Set();
+const present = new Map();
+const drift = [];
 
 for (const pluginName of readdirSync(pluginsDir)) {
   if (pluginName === "pragmatic") continue;
@@ -62,21 +69,46 @@ for (const pluginName of readdirSync(pluginsDir)) {
     const srcDir = join(srcSkillsDir, skillName);
     const skillPath = join(srcDir, "SKILL.md");
     if (!statSync(srcDir).isDirectory() || !existsSync(skillPath)) continue;
+    if (present.has(skillName)) {
+      console.error(
+        `skill name collision: ${skillName} exists in plugins/${present.get(skillName)} and plugins/${pluginName}`,
+      );
+      process.exit(1);
+    }
+    present.set(skillName, pluginName);
     const dstDir = join(bundleSkillsDir, skillName);
-    if (!directoriesMatch(srcDir, dstDir)) {
+    if (directoriesMatch(srcDir, dstDir)) continue;
+    const src = relative(root, srcDir);
+    drift.push(
+      existsSync(dstDir)
+        ? `pragmatic/skills/${skillName} differs from ${src}`
+        : `pragmatic/skills/${skillName} missing (source: ${src})`,
+    );
+    if (!checkOnly) {
       rmSync(dstDir, { recursive: true, force: true });
       cpSync(srcDir, dstDir, { recursive: true, preserveTimestamps: false });
       updated++;
     }
-    present.add(skillName);
   }
 }
 
-for (const skillName of readdirSync(bundleSkillsDir)) {
-  if (!present.has(skillName)) {
+const bundled = existsSync(bundleSkillsDir) ? readdirSync(bundleSkillsDir) : [];
+for (const skillName of bundled) {
+  if (present.has(skillName)) continue;
+  drift.push(`pragmatic/skills/${skillName} has no canonical source`);
+  if (!checkOnly) {
     rmSync(join(bundleSkillsDir, skillName), { recursive: true, force: true });
     console.warn(`removed stale pragmatic/skills/${skillName} (no canonical plugin source)`);
   }
 }
 
-console.log(`Bundle synced. ${updated} skill director${updated === 1 ? "y" : "ies"} updated.`);
+if (checkOnly) {
+  if (drift.length > 0) {
+    console.error(`Bundle is out of sync (${drift.length}). Edit the canonical plugins/<plugin>/skills/ copy, then run 'npm run sync':`);
+    for (const d of drift) console.error(`  - ${d}`);
+    process.exit(1);
+  }
+  console.log(`Bundle in sync: ${present.size} skills.`);
+} else {
+  console.log(`Bundle synced. ${updated} skill director${updated === 1 ? "y" : "ies"} updated.`);
+}

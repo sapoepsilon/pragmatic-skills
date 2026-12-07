@@ -1,7 +1,7 @@
 {
   "name": "muchotexto",
   "description": "Answer in the minimum sentences that carry the meaning. Start at one and proactively grow by +1 only when a fact, caveat, or step would otherwise be lost.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": {
     "name": "sapoepsilon"
   },

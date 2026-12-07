@@ -20,7 +20,7 @@ Hard rules:
 
 - No preamble ("Here is a summary:", "In short:"). Output the sentence itself.
 - No trailing commentary ("let me know if you want more detail").
-- No bullets, headings, or code fences unless the original was code.
+- No bullets, headings, or code fences unless the original was code, or the user asked for N-word bullets: then one bullet per item, each at most N words (default 3), verb first for actions, no sub-bullets or trailing sentence.
 - Preserve names, numbers, file paths, and version constraints from the original.
 - If the previous answer was already one sentence, say so in one sentence rather than padding.
 - Do not include the original alongside the compressed version.

@@ -6,12 +6,11 @@
 
 ## Checklist
 
-- [ ] Skill directory lives at `skills/<name>/` and `<name>` matches `manifest.yml`
-- [ ] `manifest.yml` validates (`npm run validate`)
+- [ ] `npm run check` passes (manifests, frontmatter, generated bundle, catalog)
+- [ ] I edited `plugins/<plugin>/skills/`, not the generated `plugins/pragmatic/skills/` copy
 - [ ] `README.md` explains what the skill does and how to install it
-- [ ] Each agent listed as `supported: true` has its entry file present
-- [ ] I bumped `version` if I changed an existing skill
-- [ ] If the skill touches network/filesystem/shell, I declared it in `permissions`
+- [ ] I bumped `version` in `plugin.json` and `marketplace.json` if I changed an existing skill
+- [ ] If the skill shells out, hits the network or changes state, its README and SKILL.md say so
 
 ## Testing
 

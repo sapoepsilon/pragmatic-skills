@@ -51,6 +51,9 @@ const updated = readme.replace(
 
 if (updated === readme) {
   console.log("Catalog unchanged.");
+} else if (process.argv.includes("--check")) {
+  console.error("README catalog is out of sync with plugin manifests. Run 'npm run catalog' and commit.");
+  process.exit(1);
 } else {
   writeFileSync(readmePath, updated);
   console.log(`Catalog updated with ${plugins.length} plugin(s).`);

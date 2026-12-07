@@ -8,7 +8,9 @@
   "scripts": {
     "validate": "node scripts/validate.mjs",
     "catalog": "node scripts/generate-catalog.mjs",
-    "sync": "node scripts/sync-bundle.mjs"
+    "sync": "node scripts/sync-bundle.mjs",
+    "check": "node scripts/validate.mjs && node scripts/sync-bundle.mjs --check && node scripts/generate-catalog.mjs --check",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
     "ajv": "^8.17.1",
