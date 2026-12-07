@@ -4,10 +4,11 @@
 
 A skill that drives an answer toward the minimum number of sentences that still carries the meaning. **One is the floor and the target.** Growing the answer is a proactive, deliberate `+1` — only when a sentence would otherwise drop a fact, caveat, or step the reader actually needs. Never pad. Never stop short.
 
-## Two modes
+## Modes
 
 1. **Compress the previous turn.** You just got a wall of text. You say `muchotexto`. The agent rewrites its last answer in one sentence (or as few as faithfulness allows).
 2. **Compress the answer about to be written.** You ask a question and invoke the skill in the same breath — e.g. `/muchotexto should I use Postgres or SQLite for my notes app?`. The agent answers under the same constraint.
+3. **N-word bullets.** You ask for `bullet points, 3 words each`. The agent returns one bullet per item, each at most N words, and nothing else.
 
 The skill picks mode 1 if there's a prior assistant message to compress and mode 2 otherwise.
 
@@ -27,7 +28,7 @@ Every +1 must be earned by a specific dropped element the agent can name. Vague 
 
 - No preamble (`"Here is a one-sentence summary:"`)
 - No trailing commentary (`"Let me know if you want more detail."`)
-- No bullets, headings, or code fences (unless the original was code)
+- No bullets, headings, or code fences (unless the original was code, or you asked for N-word bullets)
 - Preserve names, numbers, file paths, and version constraints
 - If the original was already one sentence, say so in one sentence rather than padding
 

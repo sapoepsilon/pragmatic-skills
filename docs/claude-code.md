@@ -39,7 +39,7 @@ The bundle is mostly a convenience — it's the same SKILL.md files re-shipped u
 ## Authoring tips
 
 - **Write the `description` for retrieval, not branding.** The model picks skills by matching user intent to the description. Be specific about triggers.
-- **Don't put a `name` field in the SKILL.md frontmatter.** The directory name is the skill name; an extra `name` is redundant.
+- **Set `name` in the SKILL.md frontmatter to the directory name.** Claude Code derives it from the directory, but Droid only loads skills that declare it. `npm run validate` rejects a mismatch.
 - **Keep `SKILL.md` short.** Push details into sibling files in the same `skills/<name>/` directory and reference them conditionally.
 - **Test with `--plugin-dir` before submitting.** `claude --plugin-dir ./plugins/<name>` loads your plugin without going through the marketplace install path.
 

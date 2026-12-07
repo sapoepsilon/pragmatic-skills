@@ -1,0 +1,6 @@
+#!/bin/sh
+# Enabled by `npm install` (package.json "prepare" sets core.hooksPath=.githooks).
+# Blocks commits where the generated plugins/pragmatic bundle or README catalog drifted
+# from the canonical plugins/<plugin>/ sources. Skips if deps are not installed.
+[ -d node_modules/ajv ] || { echo "pre-commit: node_modules missing, skipping 'npm run check'" >&2; exit 0; }
+exec npm run --silent check

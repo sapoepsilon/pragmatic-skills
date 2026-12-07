@@ -4,6 +4,7 @@ import { join, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import YAML from "yaml";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const marketplacePath = join(root, ".claude-plugin", "marketplace.json");
@@ -18,6 +19,27 @@ const validateMarketplace = ajv.compile(JSON.parse(readFileSync(marketplaceSchem
 
 const errors = [];
 const fail = (where, msg) => errors.push(`${where}: ${msg}`);
+const warnings = [];
+const warn = (where, msg) => warnings.push(`${where}: ${msg}`);
+
+// Report-only: machine-specific paths and private hosts make a public skill
+// work on one box only. Move them to a project overlay skill or config.
+const HOST_SPECIFIC = [
+  [/\/home\/ubuntu\//, "/home/ubuntu/ path"],
+  [/\/Users\/[a-z][\w.-]*\//, "/Users/<name>/ path"],
+  [/\b192\.168\.\d{1,3}\.\d{1,3}\b/, "192.168.x.x LAN address"],
+  [/\b100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b/, "Tailscale 100.64/10 address"],
+];
+
+function frontmatter(content) {
+  const m = content.match(/^---\n([\s\S]*?)\n---\n/);
+  if (!m) return null;
+  try {
+    return YAML.parse(m[1]) ?? {};
+  } catch (err) {
+    return { __error: err.message };
+  }
+}
 
 function filesUnder(dir) {
   if (!existsSync(dir)) return [];
@@ -60,7 +82,6 @@ const pluginDirs = existsSync(pluginsDir)
   : [];
 
 const skillDirs = new Map();
-const bundlePlugins = [];
 
 for (const pluginName of pluginDirs) {
   const pluginDir = join(pluginsDir, pluginName);
@@ -98,51 +119,39 @@ for (const pluginName of pluginDirs) {
         fail(`${pluginName}/skills/${skillName}`, "missing SKILL.md");
         continue;
       }
+      const where = `${pluginName}/skills/${skillName}/SKILL.md`;
       const content = readFileSync(skillPath, "utf8");
-      if (!content.startsWith("---\n")) {
-        fail(`${pluginName}/skills/${skillName}/SKILL.md`, "missing YAML frontmatter");
+      const fm = frontmatter(content);
+      if (fm === null) {
+        fail(where, "missing YAML frontmatter");
+      } else if (fm.__error) {
+        fail(where, `frontmatter is not valid YAML: ${fm.__error}`);
+      } else {
+        if (typeof fm.description !== "string" || fm.description.trim() === "")
+          fail(where, "frontmatter needs a non-empty description");
+        if (fm.name !== undefined && fm.name !== skillName)
+          fail(where, `frontmatter name (${fm.name}) must match directory name`);
       }
-      if (pluginName !== "pragmatic") skillDirs.set(skillName, skillDir);
+      if (pluginName === "pragmatic") continue;
+      if (skillDirs.has(skillName)) fail(where, `skill name ${skillName} is defined twice`);
+      skillDirs.set(skillName, skillDir);
+      for (const file of filesUnder(skillDir).filter((f) => f.endsWith(".md"))) {
+        const lines = readFileSync(join(skillDir, file), "utf8").split("\n");
+        lines.forEach((line, i) => {
+          for (const [re, label] of HOST_SPECIFIC)
+            if (re.test(line)) warn(`${pluginName}/skills/${skillName}/${file}:${i + 1}`, `host-specific ${label}`);
+        });
+      }
     }
   }
-
-  if (pluginName === "pragmatic") bundlePlugins.push(pluginDir);
 }
 
-for (const bundleDir of bundlePlugins) {
-  const skillsDir = join(bundleDir, "skills");
-  if (!existsSync(skillsDir)) continue;
-  for (const skillName of readdirSync(skillsDir)) {
-    const bundleSkillDir = join(skillsDir, skillName);
-    if (!statSync(bundleSkillDir).isDirectory()) continue;
-    const canonicalDir = skillDirs.get(skillName);
-    if (canonicalDir === undefined) {
-      fail(
-        `pragmatic/skills/${skillName}`,
-        `bundle includes skill but no canonical plugin found at plugins/${skillName}/`,
-      );
-      continue;
-    }
-    const bundleFiles = filesUnder(bundleSkillDir);
-    const canonicalFiles = filesUnder(canonicalDir);
-    if (bundleFiles.join("\n") !== canonicalFiles.join("\n")) {
-      fail(
-        `pragmatic/skills/${skillName}`,
-        `file set is out of sync with plugins/${skillName}/skills/${skillName} — run 'npm run sync'`,
-      );
-      continue;
-    }
-    for (const file of canonicalFiles) {
-      const bundleContent = readFileSync(join(bundleSkillDir, file));
-      const canonicalContent = readFileSync(join(canonicalDir, file));
-      if (!bundleContent.equals(canonicalContent)) {
-        fail(
-          `pragmatic/skills/${skillName}/${file}`,
-          `out of sync with plugins/${skillName}/skills/${skillName}/${file} — run 'npm run sync'`,
-        );
-      }
-    }
-  }
+// Bundle parity (plugins/pragmatic/skills vs canonical copies) is checked by
+// `node scripts/sync-bundle.mjs --check`, which `npm run check` and CI run next.
+
+if (warnings.length > 0) {
+  console.warn(`${warnings.length} warning(s) (report-only, not failing the build):`);
+  for (const w of warnings) console.warn(`  - ${w}`);
 }
 
 if (errors.length > 0) {

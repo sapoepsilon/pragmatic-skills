@@ -26,7 +26,7 @@ plugins/pragmatic/
 └── README.md
 ```
 
-The bundle's `SKILL.md` files are **copies**, not symlinks (so Claude Code can copy the plugin cleanly into its plugin cache). They are kept in sync by `npm run sync`, and the validator fails if they drift.
+The bundle's skill directories are **generated copies**, not symlinks (so Claude Code can copy the plugin cleanly into its plugin cache). Never edit `plugins/pragmatic/skills/` by hand: edit the canonical `plugins/<name>/skills/` copy and run `npm run sync`. `npm run check`, the pre-commit hook and CI fail on any drift, missing or stale bundle skill.
 
 ## `plugin.json`
 
@@ -43,7 +43,7 @@ Authoritative schema: [`schema/plugin.schema.json`](../schema/plugin.schema.json
 }
 ```
 
-`name` must match the directory name and the skill folder name inside `skills/`. Bump `version` on every change merged to `main` — Claude Code only delivers updates to users when this field changes (or when the commit SHA changes if `version` is omitted).
+`name` must match the directory name (`npm run validate` enforces it). Bump `version` on every change merged to `main` — Claude Code only delivers updates to users when this field changes (or when the commit SHA changes if `version` is omitted).
 
 ## `SKILL.md`
 
@@ -51,13 +51,14 @@ Plain Claude Code skill file. YAML frontmatter at the top:
 
 ```markdown
 ---
+name: <name>
 description: One-line summary. Used by the model to decide when to invoke.
 ---
 
 [Skill body. Markdown. May reference other files in this skills/<name>/ directory.]
 ```
 
-Do **not** include a `name` field in the frontmatter — the directory name is the skill name.
+`npm run validate` requires a non-empty `description` and, if `name` is present, that it equals the directory name. Keep `name`: Droid needs it. It also warns (report-only) on machine-specific paths and private IPs in skill text; put those in a project overlay skill instead.
 
 ## `codex/<name>.md` (optional)
 
@@ -67,7 +68,7 @@ If you don't want to support Codex, omit the `codex/` directory entirely — the
 
 ## `marketplace.json`
 
-The top-level [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json) lists every plugin in the registry, including the `pragmatic` bundle. New plugins must be added to this file; the validator checks every declared `source` path exists. Schema: [`schema/marketplace.schema.json`](../schema/marketplace.schema.json).
+The top-level [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json) lists every plugin in the registry, including the `pragmatic` bundle. New plugins must be added to this file. Schema: [`schema/marketplace.schema.json`](../schema/marketplace.schema.json).
 
 ## Versioning
 
@@ -76,4 +77,4 @@ Follow semver:
 - **Minor** — new capabilities, backward-compatible
 - **Patch** — wording fixes, internal tweaks
 
-When bumping a skill, bump the same version in both its `plugin.json` and in its marketplace entry, then run `npm run sync && npm run catalog`.
+When bumping a skill, bump the same version in both its `plugin.json` and in its marketplace entry, then run `npm run sync && npm run catalog && npm run check`.

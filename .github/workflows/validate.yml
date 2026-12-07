@@ -2,13 +2,6 @@ name: validate
 
 on:
   pull_request:
-    paths:
-      - "plugins/**"
-      - ".claude-plugin/**"
-      - "schema/**"
-      - "scripts/**"
-      - "package.json"
-      - ".github/workflows/validate.yml"
   push:
     branches: [main]
 
@@ -19,22 +12,24 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
-      - run: npm install --no-audit --no-fund
-      - name: Validate plugin + marketplace manifests
+      - run: npm ci --no-audit --no-fund
+      - name: Validate manifests and SKILL.md frontmatter
         run: npm run validate
-      - name: Verify bundle is in sync
+      # Each check runs even if an earlier one failed, so one red run lists every problem.
+      - name: Bundle is generated from canonical skills (npm run sync)
+        if: success() || failure()
+        run: node scripts/sync-bundle.mjs --check
+      - name: README catalog is up to date (npm run catalog)
+        if: success() || failure()
+        run: node scripts/generate-catalog.mjs --check
+      - name: Regenerating leaves no diff or untracked files
+        if: success() || failure()
         run: |
-          npm run sync
-          if ! git diff --exit-code plugins/pragmatic; then
-            echo "::error::Bundle is out of sync with canonical skills. Run 'npm run sync' and commit."
-            exit 1
-          fi
-      - name: Verify catalog is up to date
-        run: |
-          npm run catalog
-          if ! git diff --exit-code README.md; then
-            echo "::error::README catalog is out of sync. Run 'npm run catalog' and commit."
+          npm run sync && npm run catalog
+          if [ -n "$(git status --porcelain -- plugins README.md)" ]; then
+            git status --porcelain -- plugins README.md
+            echo "::error::Generated files drift from sources. Edit plugins/<plugin>/skills/, run 'npm run sync && npm run catalog', commit."
             exit 1
           fi

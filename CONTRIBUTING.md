@@ -33,34 +33,17 @@ plugins/my-skill/
 └── README.md                # required — install + usage
 ```
 
-`my-skill` must match `^[a-z][a-z0-9-]{1,38}[a-z0-9]$`, be unique in the registry, and appear identically in three places: the plugin directory name, `plugin.json`'s `name`, and the inner `skills/<name>/` directory.
-
-## `plugin.json` minimum
-
-```json
-{
-  "name": "my-skill",
-  "description": "One-line summary. Used in the catalog and for retrieval.",
-  "version": "0.1.0",
-  "author": { "name": "your-github-handle" },
-  "license": "MIT",
-  "keywords": ["tag-one", "tag-two"]
-}
-```
-
-See [`docs/skill-format.md`](./docs/skill-format.md) for the full spec.
+Naming, manifest and frontmatter rules are enforced by `npm run validate` (schemas in [`schema/`](./schema)); see [`docs/skill-format.md`](./docs/skill-format.md) for the full spec.
 
 ## Submitting
 
 1. Fork the repo and create a branch: `add/<skill-name>`.
 2. Add your plugin under `plugins/<skill-name>/`.
 3. Add a corresponding entry to `.claude-plugin/marketplace.json`. Match `name`, `version`, and `description`.
-4. Run `npm run sync` to refresh the `pragmatic` bundle with your new skill.
-5. Run `npm run catalog` to update the README table.
-6. Run `npm run validate` locally — schema check, file existence, bundle parity.
-7. Open a PR titled `add: <skill-name> — <one-line description>`.
+4. Run `npm install` once (it enables the `.githooks/pre-commit` hook), then `npm run sync && npm run catalog`. Never edit `plugins/pragmatic/skills/` directly: it is generated.
+5. Open a PR titled `add: <skill-name> — <one-line description>`.
 
-CI runs the same `validate` and `catalog` checks; PRs with drift fail loudly.
+The pre-commit hook and CI run `npm run check` (validate + bundle + catalog drift).
 
 ## Review criteria
 
